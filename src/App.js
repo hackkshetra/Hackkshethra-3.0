@@ -19,6 +19,7 @@ import About from "./components/sections/About";
 import Sponsors from "./components/sections/Sponsors";
 import Glimpses from "./components/sections/Glimpses";
 import Registration from "./components/sections/Registration";
+import Timer from "./components/sections/Timer";
 import NotFound from "./components/sections/NotFound";
 import { useLayoutEffect, useRef } from "react";
 
@@ -128,6 +129,14 @@ const SiteRoutes = () => {
               element={
                 <Wrapper>
                   <Experience />
+                </Wrapper>
+              }
+            />
+            <Route
+              path="/timer"
+              element={
+                <Wrapper>
+                  <Timer />
                 </Wrapper>
               }
             />

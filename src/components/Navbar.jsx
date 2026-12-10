@@ -9,6 +9,7 @@ const links = [
   ["About", "/about"],
   ["Domains", "/domains"],
   ["Schedule", "/schedule"],
+  ["Timer", "/timer"],
   ["Prizes", "/prizes"],
   ["Sponsors", "/sponsors"],
   ["Glimpses", "/glimpses"],
@@ -56,7 +57,7 @@ const Brand = styled(Link)`
 const Menu = styled.div`
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.3vw, 24px);
+  gap: clamp(8px, 1.1vw, 20px);
   a {
     display: inline-flex;
     align-items: center;
