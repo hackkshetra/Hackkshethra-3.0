@@ -9,7 +9,7 @@ import {
 import { Section, PageTitle } from "./PageElements";
 
 const FULL_DURATION_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_START_MS = new Date("2026-10-11T08:30:00+05:30").getTime();
+const DEFAULT_START_MS = new Date("2026-12-10T22:31:00+05:30").getTime();
 const DEFAULT_END_MS = DEFAULT_START_MS + FULL_DURATION_MS;
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -419,14 +419,19 @@ function RocketSvg() {
 }
 
 export default function Timer() {
-  const initialState = getInitialTimerState();
-  const [remainingMs, setRemainingMs] = useState(initialState.remaining);
-  const [isRunning, setIsRunning] = useState(initialState.running);
-  const [isScheduledWait, setIsScheduledWait] = useState(initialState.scheduled);
+  const initialRef = useRef(null);
+  if (initialRef.current === null) {
+    initialRef.current = getInitialTimerState();
+  }
+  const [remainingMs, setRemainingMs] = useState(initialRef.current.remaining);
+  const [isRunning, setIsRunning] = useState(initialRef.current.running);
+  const [isScheduledWait, setIsScheduledWait] = useState(
+    initialRef.current.scheduled
+  );
   const reduceMotion = useReducedMotion();
 
   const rafRef = useRef(null);
-  const baseRemainingRef = useRef(initialState.remaining);
+  const baseRemainingRef = useRef(initialRef.current.remaining);
   const startedAtRef = useRef(performance.now());
 
   const startLoop = useCallback((initialRemaining) => {
@@ -452,26 +457,37 @@ export default function Timer() {
   }, []);
 
   useEffect(() => {
-    if (initialState.running) {
-      startLoop(initialState.remaining);
+    if (initialRef.current.running) {
+      startLoop(initialRef.current.remaining);
     }
     return () => cancelAnimationFrame(rafRef.current);
-  }, [initialState.remaining, initialState.running, startLoop]);
+  }, [startLoop]);
 
   useEffect(() => {
     if (!isScheduledWait || isRunning) return undefined;
-    const delay = DEFAULT_START_MS - Date.now();
-    if (delay <= 0) {
-      setIsScheduledWait(false);
-      setIsRunning(true);
-      startLoop(FULL_DURATION_MS);
-      return undefined;
-    }
-    const timerId = setTimeout(() => {
-      setIsScheduledWait(false);
-      setIsRunning(true);
-      startLoop(FULL_DURATION_MS);
-    }, delay);
+    const MAX_TIMEOUT_MS = 2147483647;
+    let timerId;
+
+    const scheduleCheck = () => {
+      const delay = DEFAULT_START_MS - Date.now();
+      if (delay <= 0) {
+        setIsScheduledWait(false);
+        setIsRunning(true);
+        startLoop(FULL_DURATION_MS);
+        return;
+      }
+      if (delay > MAX_TIMEOUT_MS) {
+        timerId = setTimeout(scheduleCheck, MAX_TIMEOUT_MS);
+      } else {
+        timerId = setTimeout(() => {
+          setIsScheduledWait(false);
+          setIsRunning(true);
+          startLoop(FULL_DURATION_MS);
+        }, delay);
+      }
+    };
+
+    scheduleCheck();
     return () => clearTimeout(timerId);
   }, [isScheduledWait, isRunning, startLoop]);
 
