@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import styled, { keyframes } from "styled-components";
-import {
-  PauseRounded,
-  PlayArrowRounded,
-  ReplayRounded,
-} from "@mui/icons-material";
 import { Section, PageTitle } from "./PageElements";
 
 const FULL_DURATION_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_START_MS = new Date("2026-12-10T22:31:00+05:30").getTime();
+const DEFAULT_START_MS = new Date("2026-12-11T08:30:00+05:30").getTime();
 const DEFAULT_END_MS = DEFAULT_START_MS + FULL_DURATION_MS;
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -31,17 +26,24 @@ function splitTime(ms) {
 
 function getInitialTimerState() {
   const now = Date.now();
-  if (now >= DEFAULT_START_MS && now < DEFAULT_END_MS) {
+  if (now >= DEFAULT_END_MS) {
+    return {
+      remaining: 0,
+      running: false,
+      scheduled: false,
+    };
+  }
+  if (now >= DEFAULT_START_MS) {
     return {
       remaining: DEFAULT_END_MS - now,
       running: true,
-      scheduled: true,
+      scheduled: false,
     };
   }
   return {
     remaining: FULL_DURATION_MS,
     running: false,
-    scheduled: now < DEFAULT_START_MS,
+    scheduled: true,
   };
 }
 
@@ -219,49 +221,6 @@ const ProgressFill = styled.div`
   transition: width 0.08s linear;
 `;
 
-const Controls = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: clamp(22px, 3vw, 34px);
-`;
-
-const ControlButton = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 22px;
-  border-radius: 6px;
-  border: 1px solid
-    ${({ $primary, theme }) =>
-      $primary ? theme.primary : "rgba(85, 217, 244, 0.3)"};
-  background: ${({ $primary, theme }) =>
-    $primary
-      ? theme.primary
-      : "linear-gradient(120deg, rgba(17, 47, 66, 0.55), rgba(11, 24, 44, 0.85))"};
-  color: ${({ theme }) => theme.text_primary};
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    transform 0.18s ease,
-    border-color 0.18s ease,
-    background 0.18s ease,
-    box-shadow 0.18s ease;
-  &:hover {
-    transform: translateY(-2px);
-    border-color: ${({ theme }) => theme.accent};
-    box-shadow: 0 10px 24px rgba(23, 92, 230, 0.24);
-  }
-  svg {
-    font-size: 19px;
-  }
-`;
-
 /* --- Rocket Finale Stage --- */
 
 const FinaleOverlay = styled(motion.div)`
@@ -431,24 +390,16 @@ export default function Timer() {
   const reduceMotion = useReducedMotion();
 
   const rafRef = useRef(null);
-  const baseRemainingRef = useRef(initialRef.current.remaining);
-  const startedAtRef = useRef(performance.now());
 
-  const startLoop = useCallback((initialRemaining) => {
+  const startLoop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
-    if (typeof initialRemaining === "number") {
-      baseRemainingRef.current = initialRemaining;
-    }
-    startedAtRef.current = performance.now();
 
     const tick = () => {
-      const elapsed = performance.now() - startedAtRef.current;
-      const next = Math.max(0, baseRemainingRef.current - elapsed);
+      const next = Math.max(0, DEFAULT_END_MS - Date.now());
       setRemainingMs(next);
       if (next > 0) {
         rafRef.current = requestAnimationFrame(tick);
       } else {
-        baseRemainingRef.current = 0;
         setIsRunning(false);
       }
     };
@@ -458,7 +409,7 @@ export default function Timer() {
 
   useEffect(() => {
     if (initialRef.current.running) {
-      startLoop(initialRef.current.remaining);
+      startLoop();
     }
     return () => cancelAnimationFrame(rafRef.current);
   }, [startLoop]);
@@ -473,7 +424,7 @@ export default function Timer() {
       if (delay <= 0) {
         setIsScheduledWait(false);
         setIsRunning(true);
-        startLoop(FULL_DURATION_MS);
+        startLoop();
         return;
       }
       if (delay > MAX_TIMEOUT_MS) {
@@ -482,7 +433,7 @@ export default function Timer() {
         timerId = setTimeout(() => {
           setIsScheduledWait(false);
           setIsRunning(true);
-          startLoop(FULL_DURATION_MS);
+          startLoop();
         }, delay);
       }
     };
@@ -490,27 +441,6 @@ export default function Timer() {
     scheduleCheck();
     return () => clearTimeout(timerId);
   }, [isScheduledWait, isRunning, startLoop]);
-
-  const handleStartOrPause = () => {
-    if (remainingMs <= 0) return;
-    if (isRunning) {
-      cancelAnimationFrame(rafRef.current);
-      baseRemainingRef.current = remainingMs;
-      setIsRunning(false);
-    } else {
-      setIsScheduledWait(false);
-      setIsRunning(true);
-      startLoop(remainingMs);
-    }
-  };
-
-  const handleReset = () => {
-    cancelAnimationFrame(rafRef.current);
-    baseRemainingRef.current = FULL_DURATION_MS;
-    setRemainingMs(FULL_DURATION_MS);
-    setIsRunning(false);
-    setIsScheduledWait(Date.now() < DEFAULT_START_MS);
-  };
 
   const { hh, mm, ss, mmm } = splitTime(remainingMs);
   const isFinished = remainingMs <= 0;
@@ -528,11 +458,9 @@ export default function Timer() {
               ? "Mission Complete · Liftoff"
               : isRunning
                 ? "Countdown Active"
-                : isScheduledWait
-                  ? "Scheduled · 11 Oct, 8:30 AM IST"
-                  : "Ready to Start"}
+                : "Starts at 8:30 AM IST"}
           </StatusPill>
-          <ScheduleLabel>Starts 11 Oct · 8:30 AM IST</ScheduleLabel>
+          <ScheduleLabel>Starts 11 Dec · 8:30 AM IST</ScheduleLabel>
         </StatusRow>
 
         <AnimatePresence mode="wait">
@@ -569,17 +497,6 @@ export default function Timer() {
               <ProgressTrack aria-hidden="true">
                 <ProgressFill style={{ width: `${progressPercent}%` }} />
               </ProgressTrack>
-
-              <Controls>
-                <ControlButton type="button" $primary onClick={handleStartOrPause}>
-                  {isRunning ? <PauseRounded /> : <PlayArrowRounded />}
-                  {isRunning ? "Pause" : "Start"}
-                </ControlButton>
-                <ControlButton type="button" onClick={handleReset}>
-                  <ReplayRounded />
-                  Reset 24h
-                </ControlButton>
-              </Controls>
             </motion.div>
           ) : (
             <FinaleOverlay
@@ -668,13 +585,6 @@ export default function Timer() {
                 24 hours complete. Pencils down, repositories locked — mission
                 HACKKSHETRA 3.0 has reached launch velocity.
               </FinaleSubtitle>
-
-              <Controls>
-                <ControlButton type="button" $primary onClick={handleReset}>
-                  <ReplayRounded />
-                  Restart 24h Timer
-                </ControlButton>
-              </Controls>
             </FinaleOverlay>
           )}
         </AnimatePresence>
